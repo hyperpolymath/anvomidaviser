@@ -24,16 +24,16 @@ errs=()
 
 # Idris sources, skipping any `build` directory.
 idr_files=()
-if [ -d "$abi_dir" ]; then
+if [[ -d "$abi_dir" ]]; then
   while IFS= read -r -d '' f; do
     idr_files+=("$f")
   done < <(find "$abi_dir" -name '*.idr' -not -path '*/build/*' -print0 | sort -z)
 fi
-if [ "${#idr_files[@]}" -eq 0 ]; then
+if [[ "${#idr_files[@]}" -eq 0 ]]; then
   echo "ABI-FFI GATE: SKIP ($name) — no Idris2 ABI .idr files under $abi_dir"
   exit 0
 fi
-if [ ! -f "$zig_path" ]; then
+if [[ ! -f "$zig_path" ]]; then
   echo "ABI-FFI GATE: FAIL ($name) — no Zig FFI at $zig_path"
   exit 1
 fi
@@ -45,18 +45,19 @@ zig="$(cat "$zig_path")"
 canon_rc() {
   local n
   n="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
-  if [ "$n" = "err" ] || [ "$n" = "error" ]; then n="error"; fi
+  if [[ "$n" = "err" ]] || [[ "$n" = "error" ]]; then n="error"; fi
   printf '%s' "$n"
 }
 
 # CamelCase -> snake_case.
 camel_to_snake() {
-  printf '%s' "$1" | sed -E -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]'
+  local s="$1"
+  printf '%s' "$s" | sed -E -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]'
 }
 
 # 1. unrendered template tokens
 toks="$(printf '%s\n' "$zig" | grep -oE '\{\{[A-Za-z0-9_]+\}\}' | sort -u | paste -sd, - || true)"
-if [ -n "$toks" ]; then
+if [[ -n "$toks" ]]; then
   errs+=("Zig FFI has unrendered template tokens: $toks")
 fi
 
@@ -65,14 +66,14 @@ mapfile -t csyms < <(printf '%s\n' "$idr" | grep -oE 'C:[A-Za-z0-9_]+' | sed 's/
 mapfile -t exports < <(printf '%s\n' "$zig" | grep -oE 'export fn [A-Za-z0-9_]+' | sed 's/^export fn //' | sort -u || true)
 missing=()
 for s in "${csyms[@]}"; do
-  [ -n "$s" ] || continue
+  [[ -n "$s" ]] || continue
   found=0
   for e in "${exports[@]}"; do
-    if [ "$e" = "$s" ]; then found=1; break; fi
+    if [[ "$e" = "$s" ]]; then found=1; break; fi
   done
-  [ "$found" -eq 1 ] || missing+=("$s")
+  [[ "$found" -eq 1 ]] || missing+=("$s")
 done
-if [ "${#missing[@]}" -gt 0 ]; then
+if [[ "${#missing[@]}" -gt 0 ]]; then
   errs+=("${#missing[@]} ABI function(s) not exported by the Zig FFI: ${missing[*]}")
 fi
 
@@ -91,7 +92,7 @@ idr_rc="$(
 zig_rc=""
 best=0
 while IFS= read -r block; do
-  [ -n "$block" ] || continue
+  [[ -n "$block" ]] || continue
   body="$(printf '%s' "$block" | sed -E 's/^enum[[:space:]]*\([[:space:]]*c_int[[:space:]]*\)[[:space:]]*\{//; s/\}$//')"
   variants="$(
     printf '%s\n' "$body" \
@@ -101,25 +102,25 @@ while IFS= read -r block; do
           printf '%s=%s\n' "$(canon_rc "$n")" "$v"
         done | sort -u || true
   )"
-  [ -n "$variants" ] || continue
+  [[ -n "$variants" ]] || continue
   if printf '%s\n' "$variants" | grep -qx 'ok=0'; then
     count="$(printf '%s\n' "$variants" | wc -l)"
-    if [ "$count" -gt "$best" ]; then
+    if [[ "$count" -gt "$best" ]]; then
       best="$count"
       zig_rc="$variants"
     fi
   fi
 done < <(printf '%s' "$zig" | tr '\n' ' ' | grep -oE 'enum[[:space:]]*\([[:space:]]*c_int[[:space:]]*\)[[:space:]]*\{[^}]*\}' || true)
 
-if [ -n "$idr_rc" ] && [ -z "$zig_rc" ]; then
+if [[ -n "$idr_rc" ]] && [[ -z "$zig_rc" ]]; then
   errs+=("no Zig \`enum(c_int)\` Result block (with \`ok = 0\`) found to compare result codes")
-elif [ -n "$idr_rc" ] && [ -n "$zig_rc" ] && [ "$idr_rc" != "$zig_rc" ]; then
+elif [[ -n "$idr_rc" ]] && [[ -n "$zig_rc" ]] && [[ "$idr_rc" != "$zig_rc" ]]; then
   errs+=("Result-code map differs (name or value):
       Idris resultToInt: $(printf '%s' "$idr_rc" | paste -sd, -)
       Zig   Result enum: $(printf '%s' "$zig_rc" | paste -sd, -)")
 fi
 
-if [ "${#errs[@]}" -gt 0 ]; then
+if [[ "${#errs[@]}" -gt 0 ]]; then
   echo "ABI-FFI GATE: FAIL ($name)"
   for e in "${errs[@]}"; do
     echo "  - $e"
@@ -127,5 +128,5 @@ if [ "${#errs[@]}" -gt 0 ]; then
   exit 1
 fi
 rc_count=0
-if [ -n "$idr_rc" ]; then rc_count="$(printf '%s\n' "$idr_rc" | wc -l)"; fi
+if [[ -n "$idr_rc" ]]; then rc_count="$(printf '%s\n' "$idr_rc" | wc -l)"; fi
 echo "ABI-FFI GATE: OK ($name) — ${#csyms[@]} ABI functions exported, $rc_count result codes match"
