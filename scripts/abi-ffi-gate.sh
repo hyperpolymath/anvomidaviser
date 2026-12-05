@@ -51,7 +51,7 @@ canon_rc() {
 
 # CamelCase -> snake_case.
 camel_to_snake() {
-  printf '%s' "$1" | sed -E 's/([A-Za-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]'
+  printf '%s' "$1" | sed -E -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' -e 's/([A-Za-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]'
 }
 
 # 1. unrendered template tokens
@@ -79,7 +79,7 @@ fi
 # 3. result-code map (names + values) must agree.
 # Idris side: `resultToInt Name = N` lines, as sorted "name=value" lines.
 idr_rc="$(
-  printf '%s\n' "$idr" \
+  printf '%s\n' "$idr" | tr '\n' ' ' \
     | grep -oE 'resultToInt[[:space:]]+[A-Za-z0-9]+[[:space:]]*=[[:space:]]*[0-9]+' \
     | sed -E 's/^resultToInt[[:space:]]+([A-Za-z0-9]+)[[:space:]]*=[[:space:]]*([0-9]+)$/\1 \2/' \
     | while read -r n v; do
